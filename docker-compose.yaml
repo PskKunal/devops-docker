@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  login-mongo:
+    image: mongo:7
+    container_name: login_mongo
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: login_user
+      MONGO_INITDB_ROOT_PASSWORD: login_password
+      MONGO_INITDB_DATABASE: userDB
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  login-app:
+    build: .
+    container_name: login_app
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+      - MONGO_URI=mongodb://login_user:login_password@login-mongo:27017/userDB?authSource=admin
+    depends_on:
+      login-mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.socket(); s.connect(('localhost',5000))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  mongo_data:
